@@ -1,0 +1,20 @@
+# Python & environments
+.venv/
+.nicegui/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local SQLite database, WAL & temp files
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.tmp
+
+# Local koi photos
+media/koi/*
+!media/koi/.gitkeep
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
