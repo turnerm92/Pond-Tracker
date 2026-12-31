@@ -6,11 +6,15 @@ from app.components.layout import page_shell
 from app.config import (
     BACKUP_DIR,
     BACKUP_RETENTION_COUNT,
+    DO_CRITICAL_MAX,
+    DO_MIN_SAFE,
     KH_MIN_SAFE,
     NH3_CAUTION_MAX,
     NH3_DANGER_MAX,
     NH3_SAFE_MAX,
     NITRITE_ALERT_MIN,
+    PHOSPHATE_ALERT_MIN,
+    PHOSPHATE_CAUTION_MIN,
     PH_DAILY_SWING_ALERT,
 )
 
@@ -63,13 +67,13 @@ def help_page() -> None:
                 "Dashboard",
                 "/",
                 "Check active water-safety alerts, seasonal feeding advice for today's temperature, "
-                "the 5 core KPI cards, and tap 'Log Done' on your top 3 upcoming chores.",
+                "the 7 core KPI cards, and tap 'Log Done' on your top 3 upcoming chores.",
             )
             _guide_tile(
                 "science",
                 "Quick Test",
                 "/test",
-                "Matched to JBL PROAQUATEST colour charts (NH4, pH 7.4–9.0 & 3.0–10.0, KH drop count, NO2, NO3). "
+                "Matched to JBL PROAQUATEST colour charts (NH4, pH 7.4–9.0 & 3.0–10.0, KH 1–15 drop count, NO2, NO3, PO4 Koi, O2). "
                 "Tap 'Calibrate Colours' to fine-tune swatches or sample directly from a daylight photo of your physical JBL cards.",
             )
             _guide_tile(
@@ -152,9 +156,14 @@ def help_page() -> None:
                     "Keep low with regular 10–15% weekly water changes",
                 ),
                 (
-                    "Dissolved Oxygen (DO)",
-                    ">= 6.0 mg/L",
-                    "Critical in summer (> 24°C) and during treatments",
+                    "Phosphate (PO4 Koi)",
+                    f"< {PHOSPHATE_CAUTION_MIN:.1f} mg/L (< 0.1 ideal)",
+                    f"Watch {PHOSPHATE_CAUTION_MIN:.1f}–{PHOSPHATE_ALERT_MIN:.1f} · Alert >= {PHOSPHATE_ALERT_MIN:.1f} mg/L (blanket weed & algae risk)",
+                ),
+                (
+                    "Dissolved Oxygen (O2)",
+                    f">= {DO_MIN_SAFE:.1f} mg/L",
+                    f"Low < {DO_MIN_SAFE:.1f} · Critical <= {DO_CRITICAL_MAX:.1f} mg/L (vital in summer > 24°C & treatments)",
                 ),
             ]
             with ui.element("div").classes("grid grid-cols-1 md:grid-cols-2 gap-2.5 w-full"):
@@ -248,6 +257,26 @@ def help_page() -> None:
                     "2. Perform a partial dechlorinated water change and check filter aeration.\n"
                     "3. Optional: a low chloride buffer (approx. 0.1% pure PDV pond salt = 1 kg per 1,000 L) protects koi gills from nitrite toxicity — "
                     "never mix salt with zeolite or incompatible parasite treatments."
+                ).classes("text-xs text-slate-700 whitespace-pre-line leading-relaxed p-2")
+
+            with ui.expansion(
+                "What to do if Phosphate (PO4) is elevated (>= 1.0 mg/L)",
+                icon="water_drop",
+            ).classes("w-full bg-white border border-slate-200 rounded-xl"):
+                ui.label(
+                    "1. Phosphate is not acutely toxic to koi, but levels >= 1.0 mg/L strongly fuel blanket weed and green-water algae blooms.\n"
+                    "2. Purge filter waste chambers, remove decaying leaves/bottom sludge, and check for overfeeding.\n"
+                    "3. Test your tap water PO4 first — if tap water is low, step up partial water changes; if tap water is high, run a pond phosphate binder (e.g. PhosEx Pond) in the filter."
+                ).classes("text-xs text-slate-700 whitespace-pre-line leading-relaxed p-2")
+
+            with ui.expansion(
+                "What to do if Dissolved Oxygen (O2) drops below 6.0 mg/L",
+                icon="air",
+            ).classes("w-full bg-white border border-slate-200 rounded-xl"):
+                ui.label(
+                    "1. Stop feeding immediately — digestion spikes koi oxygen demand.\n"
+                    "2. Turn on backup air stones, waterfalls, or venturis to maximise surface agitation (especially overnight and above 24°C).\n"
+                    "3. Inspect air pump diaphragms, clogged air stones, and heavy algae blooms that consume O2 after dark."
                 ).classes("text-xs text-slate-700 whitespace-pre-line leading-relaxed p-2")
 
         # 5. Phone Access & Local Backups

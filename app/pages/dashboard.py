@@ -6,11 +6,13 @@ from nicegui import ui
 
 from app.chemistry import (
     evaluate_alerts,
+    get_do_status,
     get_feeding_guidance,
     get_kh_status,
     get_nh3_status,
     get_nitrite_status,
     get_ph_status,
+    get_phosphate_status,
     get_temp_status,
 )
 from app.components.layout import page_shell
@@ -166,15 +168,27 @@ def dashboard_page() -> None:
             if latest and latest.get("nitrite_mg_l") is not None
             else None
         )
+        phosphate_val = (
+            float(latest["phosphate_mg_l"])
+            if latest and latest.get("phosphate_mg_l") is not None
+            else None
+        )
+        do_val = (
+            float(latest["do_mg_l"])
+            if latest and latest.get("do_mg_l") is not None
+            else None
+        )
 
         temp_st = get_temp_status(temp_val)
         ph_st = get_ph_status(ph_val)
         kh_st = get_kh_status(kh_val)
         nh3_st = get_nh3_status(nh3_val)
         ni_st = get_nitrite_status(nitrite_val)
+        po4_st = get_phosphate_status(phosphate_val)
+        do_st = get_do_status(do_val)
 
         with ui.element("div").classes(
-            "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 w-full"
+            "grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 w-full"
         ):
             _kpi_card(
                 "Temp",
@@ -210,6 +224,30 @@ def dashboard_page() -> None:
                 "mg/L",
                 ni_st.label,
                 ni_st.color,
+            )
+            po4_display = (
+                "<0.1"
+                if phosphate_val is not None and abs(phosphate_val) < 1e-9
+                else (f"{phosphate_val:.2f}" if phosphate_val is not None else "—")
+            )
+            _kpi_card(
+                "Phosphate",
+                po4_display,
+                "mg/L",
+                po4_st.label,
+                po4_st.color,
+            )
+            do_display = (
+                "<0.2"
+                if do_val is not None and abs(do_val) < 1e-9
+                else (f"{do_val:.1f}" if do_val is not None else "—")
+            )
+            _kpi_card(
+                "Oxygen (O2)",
+                do_display,
+                "mg/L",
+                do_st.label,
+                do_st.color,
             )
 
         # 4. Top 3 Upcoming / Overdue Maintenance Chores

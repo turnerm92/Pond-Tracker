@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS water_tests (
     nh3_toxic_mg_l  REAL CHECK (nh3_toxic_mg_l IS NULL OR nh3_toxic_mg_l >= 0),
     nitrite_mg_l    REAL CHECK (nitrite_mg_l IS NULL OR nitrite_mg_l >= 0),
     nitrate_mg_l    REAL CHECK (nitrate_mg_l IS NULL OR nitrate_mg_l >= 0),
+    phosphate_mg_l  REAL CHECK (phosphate_mg_l IS NULL OR phosphate_mg_l >= 0),
     salt_pct        REAL CHECK (salt_pct IS NULL OR salt_pct BETWEEN 0 AND 1.0),
     tds_ppm         REAL CHECK (tds_ppm IS NULL OR tds_ppm >= 0),
     do_mg_l         REAL CHECK (do_mg_l IS NULL OR do_mg_l >= 0),

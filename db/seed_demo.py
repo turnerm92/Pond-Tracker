@@ -124,32 +124,32 @@ def seed_demo_data(db_path: Path | None = None) -> dict[str, int]:
     # 2. 20 Water Tests across 60 days for Main Koi Pond
     #    Includes an intentional mild TAN bump (day -24) and KH dip < 4.0 dKH (latest test)
     if not list_water_tests(main_id, limit=1, db_path=target_db):
-        # Tuple: (days_ago, tod, temp_c, ph, kh, gh, tan, nitrite, nitrate, do_mg_l, notes)
+        # Tuple: (days_ago, tod, temp_c, ph, kh, gh, tan, nitrite, nitrate, phosphate, do_mg_l, notes)
         main_tests = [
-            (58, "AM", 12.8, 7.6, 5.5, 7.5, 0.0, 0.0, 15.0, 9.6, "Early spring check"),
-            (55, "PM", 13.4, 7.8, 5.5, 7.5, 0.0, 0.0, 15.0, 9.4, None),
-            (52, "AM", 13.6, 7.7, 5.0, 7.5, 0.0, 0.0, 20.0, 9.3, None),
-            (49, "PM", 14.2, 7.8, 5.0, 7.5, 0.0, 0.0, 20.0, 9.1, "Switched to staple pellets"),
-            (46, "AM", 14.8, 7.7, 5.0, 7.0, 0.0, 0.0, 20.0, 9.0, None),
-            (43, "PM", 15.3, 7.9, 5.0, 7.0, 0.0, 0.0, 20.0, 8.9, None),
-            (40, "AM", 15.6, 7.8, 4.5, 7.0, 0.0, 0.0, 25.0, 8.8, None),
-            (37, "PM", 16.2, 7.9, 5.0, 7.5, 0.0, 0.0, 20.0, 8.7, "Post water change check"),
-            (34, "AM", 16.8, 7.8, 5.0, 7.5, 0.0, 0.0, 20.0, 8.6, None),
-            (31, "PM", 17.5, 8.0, 4.5, 7.5, 0.0, 0.0, 25.0, 8.4, None),
-            (28, "AM", 18.2, 7.9, 4.5, 7.5, 0.25, 0.0, 25.0, 8.3, "Heavy growth feed started"),
+            (58, "AM", 12.8, 7.6, 5.5, 7.5, 0.0, 0.0, 15.0, 0.0, 9.6, "Early spring check"),
+            (55, "PM", 13.4, 7.8, 5.5, 7.5, 0.0, 0.0, 15.0, 0.0, 9.4, None),
+            (52, "AM", 13.6, 7.7, 5.0, 7.5, 0.0, 0.0, 20.0, 0.25, 9.3, None),
+            (49, "PM", 14.2, 7.8, 5.0, 7.5, 0.0, 0.0, 20.0, 0.25, 9.1, "Switched to staple pellets"),
+            (46, "AM", 14.8, 7.7, 5.0, 7.0, 0.0, 0.0, 20.0, 0.25, 9.0, None),
+            (43, "PM", 15.3, 7.9, 5.0, 7.0, 0.0, 0.0, 20.0, 0.25, 8.9, None),
+            (40, "AM", 15.6, 7.8, 4.5, 7.0, 0.0, 0.0, 25.0, 0.5, 8.8, None),
+            (37, "PM", 16.2, 7.9, 5.0, 7.5, 0.0, 0.0, 20.0, 0.25, 8.7, "Post water change check"),
+            (34, "AM", 16.8, 7.8, 5.0, 7.5, 0.0, 0.0, 20.0, 0.25, 8.6, None),
+            (31, "PM", 17.5, 8.0, 4.5, 7.5, 0.0, 0.0, 25.0, 0.5, 8.4, None),
+            (28, "AM", 18.2, 7.9, 4.5, 7.5, 0.25, 0.0, 25.0, 0.5, 8.3, "Heavy growth feed started"),
             # Intentional mild TAN bump -> pH 8.2, 19.5C, TAN 0.5 -> NH3 ~0.035 mg/L (Caution)
-            (24, "PM", 19.5, 8.2, 4.5, 7.0, 0.5, 0.25, 30.0, 8.0, "Mild TAN bump after heavy feeding"),
-            (22, "AM", 19.0, 7.9, 5.0, 7.5, 0.25, 0.0, 20.0, 8.3, "Recovering after 15% water change"),
-            (19, "PM", 18.6, 7.9, 5.0, 7.5, 0.0, 0.0, 20.0, 8.4, "Ammonia back to zero"),
-            (16, "AM", 18.0, 7.8, 5.0, 7.5, 0.0, 0.0, 20.0, 8.5, None),
-            (13, "PM", 17.8, 7.9, 4.5, 7.0, 0.0, 0.0, 25.0, 8.5, None),
-            (10, "AM", 17.2, 7.7, 4.5, 7.0, 0.0, 0.0, 25.0, 8.6, "Morning baseline"),
-            (10, "PM", 17.6, 7.9, 4.5, 7.0, 0.0, 0.0, 25.0, 8.5, "Evening pH stability check"),
-            (5, "AM", 17.0, 7.8, 4.0, 7.0, 0.0, 0.0, 20.0, 8.6, "KH trending down after rain"),
+            (24, "PM", 19.5, 8.2, 4.5, 7.0, 0.5, 0.25, 30.0, 1.0, 8.0, "Mild TAN bump after heavy feeding"),
+            (22, "AM", 19.0, 7.9, 5.0, 7.5, 0.25, 0.0, 20.0, 0.5, 8.3, "Recovering after 15% water change"),
+            (19, "PM", 18.6, 7.9, 5.0, 7.5, 0.0, 0.0, 20.0, 0.25, 8.4, "Ammonia back to zero"),
+            (16, "AM", 18.0, 7.8, 5.0, 7.5, 0.0, 0.0, 20.0, 0.25, 8.5, None),
+            (13, "PM", 17.8, 7.9, 4.5, 7.0, 0.0, 0.0, 25.0, 0.5, 8.5, None),
+            (10, "AM", 17.2, 7.7, 4.5, 7.0, 0.0, 0.0, 25.0, 0.5, 8.6, "Morning baseline"),
+            (10, "PM", 17.6, 7.9, 4.5, 7.0, 0.0, 0.0, 25.0, 0.5, 8.5, "Evening pH stability check"),
+            (5, "AM", 17.0, 7.8, 4.0, 7.0, 0.0, 0.0, 20.0, 0.25, 8.6, "KH trending down after rain"),
             # Intentional KH dip below 4.0 dKH on latest reading so Dashboard alert triggers
-            (1, "PM", 16.8, 7.8, 3.5, 7.0, 0.0, 0.0, 20.0, 8.6, "KH dipped to 3.5 dKH after heavy rainfall"),
+            (1, "PM", 16.8, 7.8, 3.5, 7.0, 0.0, 0.0, 20.0, 0.25, 8.6, "KH dipped to 3.5 dKH after heavy rainfall"),
         ]
-        for days_ago, tod, temp_c, ph, kh, gh, tan, nitrite, nitrate, do_val, note in main_tests:
+        for days_ago, tod, temp_c, ph, kh, gh, tan, nitrite, nitrate, phosphate, do_val, note in main_tests:
             hour = 8 if tod == "AM" else (18 if tod == "PM" else 13)
             ts = (now - timedelta(days=days_ago)).replace(
                 hour=hour, minute=15, second=0, microsecond=0
@@ -165,6 +165,7 @@ def seed_demo_data(db_path: Path | None = None) -> dict[str, int]:
                 tan_mg_l=tan,
                 nitrite_mg_l=nitrite,
                 nitrate_mg_l=nitrate,
+                phosphate_mg_l=phosphate,
                 do_mg_l=do_val,
                 test_kit=DEFAULT_TEST_KIT,
                 notes=note,
@@ -174,11 +175,11 @@ def seed_demo_data(db_path: Path | None = None) -> dict[str, int]:
     # Baseline readings for Quarantine Vat
     if not list_water_tests(qt_id, limit=1, db_path=target_db):
         qt_tests = [
-            (14, "AM", 20.5, 7.7, 5.0, 7.5, 0.0, 0.0, 10.0, 8.2, "Quarantine vat stabilised"),
-            (7, "PM", 21.0, 7.8, 5.0, 7.5, 0.0, 0.0, 15.0, 8.1, "Salt bath monitoring"),
-            (1, "AM", 20.8, 7.8, 5.0, 7.5, 0.0, 0.0, 10.0, 8.2, "Healthy quarantine readings"),
+            (14, "AM", 20.5, 7.7, 5.0, 7.5, 0.0, 0.0, 10.0, 0.0, 8.2, "Quarantine vat stabilised"),
+            (7, "PM", 21.0, 7.8, 5.0, 7.5, 0.0, 0.0, 15.0, 0.25, 8.1, "Salt bath monitoring"),
+            (1, "AM", 20.8, 7.8, 5.0, 7.5, 0.0, 0.0, 10.0, 0.0, 8.2, "Healthy quarantine readings"),
         ]
-        for days_ago, tod, temp_c, ph, kh, gh, tan, nitrite, nitrate, do_val, note in qt_tests:
+        for days_ago, tod, temp_c, ph, kh, gh, tan, nitrite, nitrate, phosphate, do_val, note in qt_tests:
             ts = (now - timedelta(days=days_ago)).replace(
                 hour=9 if tod == "AM" else 17, minute=0, second=0, microsecond=0
             )
@@ -193,6 +194,7 @@ def seed_demo_data(db_path: Path | None = None) -> dict[str, int]:
                 tan_mg_l=tan,
                 nitrite_mg_l=nitrite,
                 nitrate_mg_l=nitrate,
+                phosphate_mg_l=phosphate,
                 salt_pct=0.3,
                 do_mg_l=do_val,
                 test_kit=DEFAULT_TEST_KIT,

@@ -37,7 +37,7 @@ PARAMETER_META: dict[str, dict[str, Any]] = {
         "y_min": 0.0,
         "zones": [
             (0.0, 4.0, "rgba(245, 158, 11, 0.18)", "pH Crash Risk (<4 dKH)"),
-            (4.0, 8.0, "rgba(16, 185, 129, 0.12)", "Ideal Buffer (4–8 dKH)"),
+            (4.0, 15.0, "rgba(16, 185, 129, 0.12)", "Buffered (4–15 dKH)"),
         ],
     },
     "ph": {
@@ -87,6 +87,18 @@ PARAMETER_META: dict[str, dict[str, Any]] = {
             (40.0, 80.0, "rgba(245, 158, 11, 0.15)", "High (>=40)"),
         ],
     },
+    "phosphate_mg_l": {
+        "label": "Phosphate (PO4)",
+        "short": "Phosphate",
+        "unit": "mg/L",
+        "color": "#2563eb",
+        "y_min": 0.0,
+        "zones": [
+            (0.0, 0.5, "rgba(16, 185, 129, 0.12)", "Ideal / Low (<0.5)"),
+            (0.5, 1.0, "rgba(245, 158, 11, 0.16)", "Watch (0.5–1.0)"),
+            (1.0, 10.0, "rgba(239, 68, 68, 0.12)", "High Algae Risk (>=1.0)"),
+        ],
+    },
     "gh_dgh": {
         "label": "General Hardness (GH)",
         "short": "GH",
@@ -108,13 +120,14 @@ PARAMETER_META: dict[str, dict[str, Any]] = {
         ],
     },
     "do_mg_l": {
-        "label": "Dissolved Oxygen (DO)",
-        "short": "DO",
+        "label": "Dissolved Oxygen (O2)",
+        "short": "Oxygen",
         "unit": "mg/L",
         "color": "#0369a1",
         "y_min": 0.0,
         "zones": [
-            (0.0, 6.0, "rgba(239, 68, 68, 0.14)", "Low DO (<6 mg/L)"),
+            (0.0, 4.0, "rgba(239, 68, 68, 0.14)", "Critical DO (<=4 mg/L)"),
+            (4.0, 6.0, "rgba(245, 158, 11, 0.16)", "Low DO (4–6 mg/L)"),
             (6.0, 12.0, "rgba(16, 185, 129, 0.12)", "Healthy (>=6 mg/L)"),
         ],
     },
@@ -193,6 +206,12 @@ def build_water_trend_figure(
     elif parameter == "tan_mg_l":
         y_bottom = 0.0
         y_top = max(0.75, data_max * 1.25)
+    elif parameter == "phosphate_mg_l":
+        y_bottom = 0.0
+        y_top = max(1.5, data_max * 1.25)
+    elif parameter == "do_mg_l":
+        y_bottom = 0.0
+        y_top = max(10.5, data_max * 1.15)
     else:
         y_bottom = min(meta.get("y_min", 0.0), data_min * 0.9)
         y_top = max(data_max * 1.2, y_bottom + 1.0)

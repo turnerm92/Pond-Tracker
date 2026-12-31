@@ -53,6 +53,7 @@ def water_test_page() -> None:
             "kh_dkh": float(latest["kh_dkh"]) if latest and latest.get("kh_dkh") is not None else 5.0,
             "nitrite_mg_l": 0.0,
             "nitrate_mg_l": 20.0,
+            "phosphate_mg_l": None,
             "gh_dgh": float(latest["gh_dgh"]) if latest and latest.get("gh_dgh") is not None else None,
             "salt_pct": None,
             "tds_ppm": None,
@@ -192,7 +193,15 @@ def water_test_page() -> None:
                         "min-h-[44px] px-3.5 rounded-lg text-xs font-semibold bg-white"
                     )
 
-                for param_key in ("tan_mg_l", "ph", "kh_dkh", "nitrite_mg_l", "nitrate_mg_l"):
+                for param_key in (
+                    "tan_mg_l",
+                    "ph",
+                    "kh_dkh",
+                    "nitrite_mg_l",
+                    "nitrate_mg_l",
+                    "phosphate_mg_l",
+                    "do_mg_l",
+                ):
                     chart_key = (
                         "ph_wide"
                         if param_key == "ph" and state["ph_scale_mode"] == "wide"
@@ -205,6 +214,7 @@ def water_test_page() -> None:
                     values = spec["values"]
                     palette = palettes[chart_key]
                     current_val = state[param_key]
+                    is_optional_chart = param_key in ("phosphate_mg_l", "do_mg_l")
 
                     with ui.card().props("flat bordered").classes(
                         "w-full p-4 bg-white border-slate-200 rounded-xl gap-2.5"
@@ -231,13 +241,29 @@ def water_test_page() -> None:
                                         ).props("flat dense no-caps").classes(m_cls)
 
                                 if current_val is None:
-                                    val_txt = "—"
+                                    val_txt = "Optional" if is_optional_chart else "—"
+                                    pill_cls = "text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full"
                                 else:
                                     lbl_only = format_swatch_label(chart_key, float(current_val))
                                     val_txt = f"{lbl_only} {unit}".strip()
-                                ui.label(val_txt).classes(
-                                    "text-sm font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full"
-                                )
+                                    pill_cls = "text-sm font-bold text-teal-800 bg-teal-50 px-2.5 py-0.5 rounded-full"
+                                ui.label(val_txt).classes(pill_cls)
+
+                                if is_optional_chart and current_val is not None:
+                                    def _make_clear(k: str) -> Any:
+                                        def _clear() -> None:
+                                            state[k] = None
+                                            render_scale_cards.refresh()
+                                            if state["manual_override"]:
+                                                render_manual_section.refresh()
+                                        return _clear
+
+                                    ui.button(
+                                        "Clear",
+                                        on_click=_make_clear(param_key),
+                                    ).props("flat dense no-caps").classes(
+                                        "min-h-[32px] px-2 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600"
+                                    )
 
                         with ui.row().classes("w-full flex-wrap gap-2"):
                             for idx, val in enumerate(values):
@@ -252,9 +278,16 @@ def water_test_page() -> None:
                                     else "opacity-95 font-semibold border border-slate-300/60"
                                 )
 
-                                def _make_pick(k: str, v: float) -> Any:
+                                def _make_pick(k: str, v: float, optional: bool) -> Any:
                                     def _pick() -> None:
-                                        state[k] = v
+                                        if (
+                                            optional
+                                            and state[k] is not None
+                                            and abs(float(state[k]) - float(v)) < 1e-6
+                                        ):
+                                            state[k] = None
+                                        else:
+                                            state[k] = v
                                         render_scale_cards.refresh()
                                         if k in ("tan_mg_l", "ph"):
                                             render_nh3_preview.refresh()
@@ -266,7 +299,7 @@ def water_test_page() -> None:
                                 text_cls = "text-white" if fg_hex == "#ffffff" else "text-slate-900"
                                 ui.button(
                                     btn_label,
-                                    on_click=_make_pick(param_key, val),
+                                    on_click=_make_pick(param_key, val, is_optional_chart),
                                     color=None,
                                 ).props("unelevated no-caps").style(
                                     f"background-color: {bg_hex} !important; color: {fg_hex} !important;"
@@ -286,7 +319,7 @@ def water_test_page() -> None:
                 render_manual_section.refresh()
 
             ui.switch(
-                "Manual numeric override & optional readings (GH, Salt, TDS, DO)",
+                "Manual numeric override & optional readings (GH, Salt, TDS)",
                 value=state["manual_override"],
                 on_change=_toggle_manual,
             ).classes("text-sm font-medium text-slate-700")
@@ -342,6 +375,13 @@ def water_test_page() -> None:
                         on_change=lambda e: _bind_num("nitrate_mg_l", e.value),
                     ).props("outlined dense")
                     ui.number(
+                        label="Phosphate PO4 (mg/L)",
+                        value=state["phosphate_mg_l"],
+                        min=0.0,
+                        step=0.05,
+                        on_change=lambda e: _bind_num("phosphate_mg_l", e.value),
+                    ).props("outlined dense")
+                    ui.number(
                         label="GH (dGH)",
                         value=state["gh_dgh"],
                         min=0.0,
@@ -364,11 +404,11 @@ def water_test_page() -> None:
                         on_change=lambda e: state.__setitem__("tds_ppm", float(e.value) if e.value is not None else None),
                     ).props("outlined dense")
                     ui.number(
-                        label="DO (mg/L)",
+                        label="Oxygen O2 / DO (mg/L)",
                         value=state["do_mg_l"],
                         min=0.0,
                         step=0.2,
-                        on_change=lambda e: state.__setitem__("do_mg_l", float(e.value) if e.value is not None else None),
+                        on_change=lambda e: _bind_num("do_mg_l", e.value),
                     ).props("outlined dense")
 
                 ui.input(
@@ -404,6 +444,7 @@ def water_test_page() -> None:
                         nh3_toxic_mg_l=round(nh3_res.nh3_toxic_mg_l, 6),
                         nitrite_mg_l=float(state["nitrite_mg_l"]) if state["nitrite_mg_l"] is not None else None,
                         nitrate_mg_l=float(state["nitrate_mg_l"]) if state["nitrate_mg_l"] is not None else None,
+                        phosphate_mg_l=float(state["phosphate_mg_l"]) if state["phosphate_mg_l"] is not None else None,
                         salt_pct=state["salt_pct"],
                         tds_ppm=state["tds_ppm"],
                         do_mg_l=state["do_mg_l"],

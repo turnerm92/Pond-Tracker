@@ -6,7 +6,9 @@ from app.chemistry import (
     calculate_dosage,
     calculate_nh3,
     evaluate_alerts,
+    get_do_status,
     get_feeding_guidance,
+    get_phosphate_status,
 )
 
 
@@ -71,7 +73,7 @@ def test_evaluate_alerts_kh_nitrite_and_nh3() -> None:
     }
     assert evaluate_alerts(safe_test) == []
 
-    # Low KH (< 4.0), high nitrite (>= 0.25), and Caution NH3
+    # Low KH (< 4.0), high nitrite (>= 0.25), high phosphate (>= 1.0), and Caution NH3
     risky_test = {
         "tested_at": "2026-06-15T18:00:00",
         "time_of_day": "PM",
@@ -81,11 +83,71 @@ def test_evaluate_alerts_kh_nitrite_and_nh3() -> None:
         "tan_mg_l": 0.5,
         "nh3_toxic_mg_l": 0.036,
         "nitrite_mg_l": 0.25,
+        "phosphate_mg_l": 1.5,
     }
-    codes = {a.code for a in evaluate_alerts(risky_test)}
+    alerts = evaluate_alerts(risky_test)
+    codes = {a.code for a in alerts}
     assert "kh_low" in codes
     assert "nitrite_high" in codes
     assert "nh3_caution" in codes
+    assert "phosphate_high" in codes
+    po4_alert = next(a for a in alerts if a.code == "phosphate_high")
+    assert po4_alert.severity == "warning"
+
+    # Phosphate below 1.0 mg/L does not trigger an alert
+    moderate_po4 = dict(safe_test, phosphate_mg_l=0.5)
+    assert evaluate_alerts(moderate_po4) == []
+
+
+def test_phosphate_kpi_status() -> None:
+    assert get_phosphate_status(None).label == "No data"
+    assert get_phosphate_status(0.0).label == "Ideal"
+    assert get_phosphate_status(0.0).color == "emerald"
+    assert get_phosphate_status(0.25).label == "Ideal"
+    assert get_phosphate_status(0.5).label == "Watch"
+    assert get_phosphate_status(0.5).color == "amber"
+    assert get_phosphate_status(1.0).label == "High"
+    assert get_phosphate_status(1.0).color == "orange"
+    assert get_phosphate_status(5.0).label == "High"
+
+
+def test_oxygen_alerts_and_kpi_status() -> None:
+    assert get_do_status(None).label == "No data"
+    assert get_do_status(8.0).label == "Healthy"
+    assert get_do_status(8.0).color == "emerald"
+    assert get_do_status(6.0).label == "Healthy"
+    assert get_do_status(5.0).label == "Low"
+    assert get_do_status(5.0).color == "amber"
+    assert get_do_status(4.0).label == "Critical"
+    assert get_do_status(4.0).color == "red"
+    assert get_do_status(2.0).label == "Critical"
+    assert get_do_status(0.0).label == "Critical"
+
+    base = {
+        "tested_at": "2026-06-15T18:00:00",
+        "time_of_day": "PM",
+        "temp_c": 22.0,
+        "ph": 7.8,
+        "kh_dkh": 5.0,
+        "tan_mg_l": 0.0,
+        "nh3_toxic_mg_l": 0.0,
+        "nitrite_mg_l": 0.0,
+    }
+    assert evaluate_alerts(dict(base, do_mg_l=8.0)) == []
+
+    low_alerts = evaluate_alerts(dict(base, do_mg_l=5.0))
+    assert len(low_alerts) == 1
+    assert low_alerts[0].code == "do_low"
+    assert low_alerts[0].severity == "warning"
+
+    crit_alerts = evaluate_alerts(dict(base, do_mg_l=4.0))
+    assert len(crit_alerts) == 1
+    assert crit_alerts[0].code == "do_critical"
+    assert crit_alerts[0].severity == "critical"
+
+    zero_alerts = evaluate_alerts(dict(base, do_mg_l=0.0))
+    assert len(zero_alerts) == 1
+    assert "<0.2 mg/L" in zero_alerts[0].title
 
 
 def test_evaluate_alerts_same_day_ph_swing() -> None:

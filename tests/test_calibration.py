@@ -6,6 +6,7 @@ import pytest
 from app.calibration import (
     DEFAULT_JBL_HEX,
     JBL_CHART_SPECS,
+    format_swatch_label,
     load_calibrated_hex_palettes,
     load_calibrated_palettes,
     normalize_hex,
@@ -16,6 +17,29 @@ from app.calibration import (
 
 
 def test_default_jbl_palettes_match_scale_lengths() -> None:
+    assert "phosphate_mg_l" in JBL_CHART_SPECS
+    assert JBL_CHART_SPECS["phosphate_mg_l"]["values"] == [
+        0.0,
+        0.25,
+        0.5,
+        1.0,
+        1.5,
+        2.0,
+        3.0,
+        5.0,
+        10.0,
+    ]
+    assert format_swatch_label("phosphate_mg_l", 0.0) == "<0.1"
+    assert format_swatch_label("phosphate_mg_l", 0.25) == "0.25"
+    assert format_swatch_label("phosphate_mg_l", 10.0) == "10"
+
+    assert "do_mg_l" in JBL_CHART_SPECS
+    assert JBL_CHART_SPECS["do_mg_l"]["values"] == [0.0, 1.0, 2.0, 4.0, 6.0, 8.0, 10.0]
+    assert format_swatch_label("do_mg_l", 0.0) == "<0.2"
+    assert format_swatch_label("do_mg_l", 1.0) == "1"
+
+    assert JBL_CHART_SPECS["kh_dkh"]["values"] == [float(i) for i in range(1, 16)]
+
     for chart_key, spec in JBL_CHART_SPECS.items():
         assert chart_key in DEFAULT_JBL_HEX
         assert len(DEFAULT_JBL_HEX[chart_key]) == len(spec["values"])

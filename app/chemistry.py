@@ -4,11 +4,15 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
 from app.config import (
+    DO_CRITICAL_MAX,
+    DO_MIN_SAFE,
     KH_MIN_SAFE,
     NH3_CAUTION_MAX,
     NH3_DANGER_MAX,
     NH3_SAFE_MAX,
     NITRITE_ALERT_MIN,
+    PHOSPHATE_ALERT_MIN,
+    PHOSPHATE_CAUTION_MIN,
     PH_DAILY_SWING_ALERT,
 )
 
@@ -172,6 +176,50 @@ def evaluate_alerts(
             )
         )
 
+    phosphate = _get(latest_test, "phosphate_mg_l")
+    if phosphate is not None and float(phosphate) >= PHOSPHATE_ALERT_MIN:
+        po4_val = float(phosphate)
+        alerts.append(
+            Alert(
+                code="phosphate_high",
+                severity="warning",
+                title=f"Elevated Phosphate ({po4_val:.2f} mg/L)",
+                detail=(
+                    f"Phosphate (PO4) is >= {PHOSPHATE_ALERT_MIN:.1f} mg/L, increasing blanket weed and green-water algae risk. "
+                    "Remove bottom sludge, check tap-water PO4, increase partial water changes, or run a pond phosphate binder."
+                ),
+            )
+        )
+
+    do_val_raw = _get(latest_test, "do_mg_l")
+    if do_val_raw is not None and float(do_val_raw) < DO_MIN_SAFE:
+        do_val = float(do_val_raw)
+        if do_val <= DO_CRITICAL_MAX:
+            do_disp = "<0.2" if abs(do_val) < 1e-9 else f"{do_val:.1f}"
+            alerts.append(
+                Alert(
+                    code="do_critical",
+                    severity="critical",
+                    title=f"Critical Low Oxygen ({do_disp} mg/L)",
+                    detail=(
+                        f"Dissolved oxygen is <= {DO_CRITICAL_MAX:.1f} mg/L. "
+                        "Maximise aeration immediately, stop feeding, and check air pumps, waterfalls, and pond temperature."
+                    ),
+                )
+            )
+        else:
+            alerts.append(
+                Alert(
+                    code="do_low",
+                    severity="warning",
+                    title=f"Low Dissolved Oxygen ({do_val:.1f} mg/L)",
+                    detail=(
+                        f"Dissolved oxygen is below {DO_MIN_SAFE:.1f} mg/L. "
+                        "Increase aeration, cut back heavy feeding, and check warm-weather or overnight algae oxygen demand."
+                    ),
+                )
+            )
+
     # Same-day AM vs PM pH swing check
     if same_day_tests:
         by_day: dict[str, dict[str, list[float]]] = {}
@@ -310,3 +358,23 @@ def get_nitrite_status(nitrite_mg_l: float | None) -> KPIStatus:
     if nitrite_mg_l < 0.5:
         return KPIStatus("Caution", "amber")
     return KPIStatus("Danger", "red")
+
+
+def get_phosphate_status(phosphate_mg_l: float | None) -> KPIStatus:
+    if phosphate_mg_l is None:
+        return KPIStatus("No data", "slate")
+    if phosphate_mg_l < PHOSPHATE_CAUTION_MIN:
+        return KPIStatus("Ideal", "emerald")
+    if phosphate_mg_l < PHOSPHATE_ALERT_MIN:
+        return KPIStatus("Watch", "amber")
+    return KPIStatus("High", "orange")
+
+
+def get_do_status(do_mg_l: float | None) -> KPIStatus:
+    if do_mg_l is None:
+        return KPIStatus("No data", "slate")
+    if do_mg_l >= DO_MIN_SAFE:
+        return KPIStatus("Healthy", "emerald")
+    if do_mg_l > DO_CRITICAL_MAX:
+        return KPIStatus("Low", "amber")
+    return KPIStatus("Critical", "red")

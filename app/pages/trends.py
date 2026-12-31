@@ -9,7 +9,7 @@ from nicegui import ui
 
 from app.charts import PARAMETER_META, build_water_trend_figure
 from app.components.layout import page_shell
-from app.db import list_maintenance_logs, list_water_tests
+from app.db import delete_water_test, list_maintenance_logs, list_water_tests
 
 RANGE_OPTIONS: dict[str, tuple[str, int | None]] = {
     "30d": ("30d", 30),
@@ -25,6 +25,8 @@ QUICK_PARAMS = [
     "ph",
     "temp_c",
     "nitrite_mg_l",
+    "phosphate_mg_l",
+    "do_mg_l",
 ]
 
 
@@ -40,6 +42,7 @@ def _build_csv(rows: list[dict[str, Any]]) -> str:
         "nh3_toxic_mg_l",
         "nitrite_mg_l",
         "nitrate_mg_l",
+        "phosphate_mg_l",
         "salt_pct",
         "tds_ppm",
         "do_mg_l",
@@ -162,6 +165,76 @@ def trends_page() -> None:
                 ),
             ).classes("text-xs text-slate-600")
 
+        # Confirm-delete dialog for individual water test readings
+        delete_dialog = ui.dialog()
+
+        def _open_delete_dialog(row: dict[str, Any]) -> None:
+            test_id = row.get("id")
+            if test_id is None:
+                return
+            tested_at_lbl = str(row.get("tested_at") or "")
+            tod_lbl = str(row.get("tod") or "")
+            summary_parts = [
+                f"Temp {row.get('temp_c', '—')}°C",
+                f"pH {row.get('ph', '—')}",
+                f"KH {row.get('kh_dkh', '—')}",
+                f"TAN {row.get('tan_mg_l', '—')}",
+                f"NO2 {row.get('nitrite', '—')}",
+                f"PO4 {row.get('phosphate', '—')}",
+                f"O2 {row.get('do', '—')}",
+            ]
+
+            delete_dialog.clear()
+            with delete_dialog:
+                with ui.card().classes(
+                    "w-full max-w-sm p-4 sm:p-5 bg-white rounded-2xl gap-3"
+                ):
+                    with ui.row().classes("w-full items-center justify-between no-wrap"):
+                        ui.label("Delete Water Test?").classes(
+                            "text-base font-bold text-slate-900"
+                        )
+                        ui.button(icon="close", on_click=delete_dialog.close).props(
+                            "flat round dense"
+                        ).classes("min-h-[44px] min-w-[44px]")
+
+                    ui.label(
+                        f"Remove reading from {tested_at_lbl} ({tod_lbl})?"
+                    ).classes("text-sm font-medium text-slate-800")
+                    ui.label(" · ".join(summary_parts)).classes(
+                        "text-xs text-slate-500 leading-relaxed"
+                    )
+
+                    def _confirm_delete() -> None:
+                        removed = delete_water_test(int(test_id))
+                        delete_dialog.close()
+                        if removed:
+                            ui.notify(
+                                f"Deleted reading from {tested_at_lbl}",
+                                type="info",
+                                position="top",
+                            )
+                            render_chart_area.refresh()
+                        else:
+                            ui.notify(
+                                "Reading was already removed.",
+                                type="warning",
+                                position="top",
+                            )
+
+                    with ui.row().classes("w-full justify-end gap-2 pt-1"):
+                        ui.button(
+                            "Cancel", on_click=delete_dialog.close
+                        ).props("flat").classes("min-h-[44px] px-3")
+                        ui.button(
+                            "Delete",
+                            icon="delete",
+                            on_click=_confirm_delete,
+                        ).props("color=negative unelevated").classes(
+                            "min-h-[44px] px-4 rounded-lg font-semibold"
+                        )
+
+            delete_dialog.open()
+
         # Interactive Plotly Chart & Summary Stats
         @ui.refreshable
         def render_chart_area() -> None:
@@ -220,7 +293,7 @@ def trends_page() -> None:
                         "text-xs text-slate-500"
                     )
                 else:
-                    recent_rows = list(reversed(tests))[:15]
+                    recent_rows = list(reversed(tests))
                     columns = [
                         {"name": "tested_at", "label": "Date", "field": "tested_at", "align": "left"},
                         {"name": "tod", "label": "AM/PM", "field": "tod", "align": "center"},
@@ -230,9 +303,13 @@ def trends_page() -> None:
                         {"name": "tan_mg_l", "label": "TAN", "field": "tan_mg_l", "align": "right"},
                         {"name": "nh3", "label": "NH3", "field": "nh3", "align": "right"},
                         {"name": "nitrite", "label": "NO2", "field": "nitrite", "align": "right"},
+                        {"name": "phosphate", "label": "PO4", "field": "phosphate", "align": "right"},
+                        {"name": "do", "label": "O2", "field": "do", "align": "right"},
+                        {"name": "actions", "label": "", "field": "actions", "align": "center"},
                     ]
                     table_rows = [
                         {
+                            "id": int(r["id"]),
                             "tested_at": str(r["tested_at"])[:16].replace("T", " "),
                             "tod": r.get("time_of_day", ""),
                             "temp_c": f"{float(r['temp_c']):.1f}" if r.get("temp_c") is not None else "—",
@@ -241,12 +318,50 @@ def trends_page() -> None:
                             "tan_mg_l": f"{float(r['tan_mg_l']):.2f}" if r.get("tan_mg_l") is not None else "—",
                             "nh3": f"{float(r['nh3_toxic_mg_l']):.4f}" if r.get("nh3_toxic_mg_l") is not None else "—",
                             "nitrite": f"{float(r['nitrite_mg_l']):.2f}" if r.get("nitrite_mg_l") is not None else "—",
+                            "phosphate": (
+                                "<0.1"
+                                if r.get("phosphate_mg_l") is not None
+                                and abs(float(r["phosphate_mg_l"])) < 1e-9
+                                else (
+                                    f"{float(r['phosphate_mg_l']):.2f}"
+                                    if r.get("phosphate_mg_l") is not None
+                                    else "—"
+                                )
+                            ),
+                            "do": (
+                                "<0.2"
+                                if r.get("do_mg_l") is not None
+                                and abs(float(r["do_mg_l"])) < 1e-9
+                                else (
+                                    f"{float(r['do_mg_l']):.1f}"
+                                    if r.get("do_mg_l") is not None
+                                    else "—"
+                                )
+                            ),
                         }
                         for r in recent_rows
                     ]
                     with ui.element("div").classes("w-full overflow-x-auto"):
-                        ui.table(columns=columns, rows=table_rows).props(
-                            "flat dense bordered"
-                        ).classes("w-full")
+                        readings_table = ui.table(
+                            columns=columns,
+                            rows=table_rows,
+                            row_key="id",
+                            pagination=15,
+                        ).props("flat dense bordered").classes("w-full")
+                        readings_table.add_slot(
+                            "body-cell-actions",
+                            """
+                            <q-td :props="props" class="q-pa-none text-center">
+                              <q-btn flat round dense icon="delete_outline" color="negative"
+                                     aria-label="Delete reading"
+                                     class="min-h-[44px] min-w-[44px]"
+                                     @click="$parent.$emit('delete_reading', props.row)" />
+                            </q-td>
+                            """,
+                        )
+                        readings_table.on(
+                            "delete_reading",
+                            lambda e: _open_delete_dialog(dict(e.args or {})),
+                        )
 
         render_chart_area()

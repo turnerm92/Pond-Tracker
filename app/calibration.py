@@ -37,7 +37,7 @@ JBL_CHART_SPECS: dict[str, dict[str, Any]] = {
     "kh_dkh": {
         "title": "JBL KH (Carbonate Hardness)",
         "unit": "dKH",
-        "subtitle": "Drop count: blue → yellow (1 drop = 1 °dKH)",
+        "subtitle": "Drop count: blue → yellow (1–15 °dKH, 1 drop = 1 °dKH)",
         "values": TEST_KIT_SCALES["kh_dkh"],
         "zero_label": None,
     },
@@ -54,6 +54,20 @@ JBL_CHART_SPECS: dict[str, dict[str, Any]] = {
         "subtitle": "Comparator scale (<0.5 – 240 mg/L)",
         "values": TEST_KIT_SCALES["nitrate_mg_l"],
         "zero_label": "<0.5",
+    },
+    "phosphate_mg_l": {
+        "title": "JBL PO4 Koi (Phosphate)",
+        "unit": "mg/L",
+        "subtitle": "Koi comparator scale (<0.1 – 10.0 mg/L)",
+        "values": TEST_KIT_SCALES["phosphate_mg_l"],
+        "zero_label": "<0.1",
+    },
+    "do_mg_l": {
+        "title": "JBL O2 (Oxygen)",
+        "unit": "mg/L",
+        "subtitle": "Comparator scale (<0.2 – 10 mg/L)",
+        "values": TEST_KIT_SCALES["do_mg_l"],
+        "zero_label": "<0.2",
     },
 }
 
@@ -95,7 +109,7 @@ DEFAULT_JBL_HEX: dict[str, list[str]] = {
         "#5e4596",  # 9.5
         "#55327b",  # 10.0
     ],
-    # KH drop-count (blue -> yellow endpoint indicator, colour-coded by safety)
+    # KH drop-count (blue -> yellow endpoint indicator, colour-coded by safety, 1–15 dKH)
     "kh_dkh": [
         "#f4a29e",  # 1
         "#f5be86",  # 2
@@ -105,8 +119,13 @@ DEFAULT_JBL_HEX: dict[str, list[str]] = {
         "#68ccd0",  # 6
         "#6cc0e5",  # 7
         "#78b2ec",  # 8
+        "#71a6ea",  # 9
         "#6d9ae6",  # 10
+        "#618ce0",  # 11
         "#567ed6",  # 12
+        "#4b6ec7",  # 13
+        "#425eb5",  # 14
+        "#384ea0",  # 15
     ],
     # NO2: pale cream-yellow -> blush -> light pink -> rose -> magenta -> deep ruby
     "nitrite_mg_l": [
@@ -131,6 +150,28 @@ DEFAULT_JBL_HEX: dict[str, list[str]] = {
         "#e56d2c",  # 80
         "#d54c28",  # 120
         "#b92d25",  # 240
+    ],
+    # PO4 Koi: off-white -> very pale ice blue -> sky blue -> cobalt -> deep royal/navy blue
+    "phosphate_mg_l": [
+        "#f8fafc",  # <0.1
+        "#e4f1fb",  # 0.25
+        "#c5e1f7",  # 0.5
+        "#9ac8f0",  # 1.0
+        "#6aaae6",  # 1.5
+        "#428ad8",  # 2.0
+        "#266bc2",  # 3.0
+        "#184c9c",  # 5.0
+        "#0f2f6b",  # 10.0
+    ],
+    # O2 (New Formula): colourless/off-white -> pale yellow -> apricot/orange -> coral -> red -> crimson -> deep wine red
+    "do_mg_l": [
+        "#faf6e8",  # <0.2
+        "#f6e2a1",  # 1
+        "#f2b679",  # 2
+        "#e6815c",  # 4
+        "#d44d4d",  # 6
+        "#a82a45",  # 8
+        "#6e1735",  # 10
     ],
 }
 

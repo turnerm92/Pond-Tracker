@@ -15,10 +15,14 @@ from app.db import (
     add_koi_measurement,
     add_treatment,
     create_koi,
+    delete_koi,
     get_koi,
     list_koi,
     list_koi_measurements,
+    list_ponds,
     list_treatments,
+    update_koi,
+    update_koi_measurement,
     update_koi_status,
 )
 
@@ -59,14 +63,72 @@ def koi_page() -> None:
 
         # Detail dialog (populated dynamically when a koi card is opened)
         detail_dialog = ui.dialog().props("maximized-xs")
-        detail_container = ui.column().classes("w-full")
+        delete_koi_dialog = ui.dialog()
+
+        def open_delete_koi_confirm(fish: dict[str, Any]) -> None:
+            fid = int(fish["id"])
+            fname = str(fish["name"])
+            fvariety = str(fish["variety"])
+            delete_koi_dialog.clear()
+            with delete_koi_dialog:
+                with ui.card().classes(
+                    "w-full max-w-sm p-4 sm:p-5 bg-white rounded-2xl gap-3"
+                ).style("background-color: #ffffff;"):
+                    with ui.row().classes("w-full items-center justify-between no-wrap"):
+                        ui.label("Delete Koi?").classes(
+                            "text-base font-bold text-slate-900"
+                        )
+                        ui.button(icon="close", on_click=delete_koi_dialog.close).props(
+                            "flat round dense"
+                        ).classes("min-h-[44px] min-w-[44px]")
+
+                    ui.label(
+                        f"Permanently delete '{fname}' ({fvariety}) and its growth/photo timeline? "
+                        "Pond health treatment logs will be kept."
+                    ).classes("text-xs text-slate-600 leading-relaxed")
+
+                    def _confirm_delete_koi() -> None:
+                        delete_koi(fid)
+                        delete_koi_dialog.close()
+                        detail_dialog.close()
+                        ui.notify(
+                            f"Deleted {fname}",
+                            type="info",
+                            position="top",
+                        )
+                        render_koi_grid.refresh()
+                        render_treatments_list.refresh()
+                        _refresh_target_options()
+
+                    with ui.row().classes("w-full justify-end gap-2 pt-1"):
+                        ui.button(
+                            "Cancel", on_click=delete_koi_dialog.close
+                        ).props("flat").classes("min-h-[44px] px-3")
+                        ui.button(
+                            "Delete Koi",
+                            icon="delete",
+                            on_click=_confirm_delete_koi,
+                        ).props("color=negative unelevated").classes(
+                            "min-h-[44px] px-4 rounded-lg font-semibold"
+                        )
+
+            delete_koi_dialog.open()
 
         def open_koi_detail(koi_id: int) -> None:
             detail_dialog.clear()
+            draft: dict[str, Any] = {
+                "date": datetime.now().strftime("%Y-%m-%d"),
+                "length_cm": None,
+                "weight_g": None,
+                "notes": "",
+                "pending_photo_meas_id": None,
+                "last_uploaded_name": None,
+                "editing": False,
+            }
             with detail_dialog:
                 with ui.card().classes(
                     "w-full max-w-2xl p-4 sm:p-5 bg-white rounded-2xl gap-4 max-h-[90vh] overflow-y-auto"
-                ):
+                ).style("background-color: #ffffff;"):
                     @ui.refreshable
                     def render_detail_body() -> None:
                         fish = get_koi(koi_id)
@@ -104,9 +166,158 @@ def koi_page() -> None:
                                     + (f" · Breeder: {fish['breeder']}" if fish.get("breeder") else "")
                                 ).classes("text-xs text-slate-500")
 
-                            ui.button(
-                                icon="close", on_click=detail_dialog.close
-                            ).props("flat round dense").classes("min-h-[44px] min-w-[44px]")
+                            with ui.row().classes("items-center gap-1 shrink-0 no-wrap"):
+                                ui.button(
+                                    "Edit" if not draft["editing"] else "Close Edit",
+                                    icon="edit",
+                                    on_click=lambda: (
+                                        draft.__setitem__("editing", not draft["editing"]),
+                                        render_detail_body.refresh(),
+                                    ),
+                                ).props("outline color=primary no-caps").style(
+                                    "min-height: 44px;"
+                                ).classes(
+                                    "min-h-[44px] px-3 rounded-lg text-xs font-semibold"
+                                )
+                                ui.button(
+                                    icon="delete_outline",
+                                    on_click=lambda _e, f=fish: open_delete_koi_confirm(f),
+                                ).props("flat round dense color=negative").tooltip(
+                                    "Delete Koi"
+                                ).classes("min-h-[44px] min-w-[44px]")
+                                ui.button(
+                                    icon="close", on_click=detail_dialog.close
+                                ).props("flat round dense").classes("min-h-[44px] min-w-[44px]")
+
+                        # Inline Edit Fish Details Card (when editing toggled on)
+                        if draft["editing"]:
+                            all_ponds = list_ponds()
+                            pond_choices = {int(p["id"]): str(p["name"]) for p in all_ponds}
+                            with ui.card().props("flat bordered").classes(
+                                "w-full p-3.5 bg-teal-50/40 border-teal-200 rounded-xl gap-3"
+                            ):
+                                ui.label("Edit Fish Details").classes(
+                                    "text-sm font-bold text-slate-900"
+                                )
+                                with ui.element("div").classes(
+                                    "grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full"
+                                ):
+                                    e_name = ui.input(
+                                        label="Name",
+                                        value=str(fish["name"]),
+                                    ).props("outlined dense bg-color=white")
+                                    e_variety = ui.input(
+                                        label="Variety",
+                                        value=str(fish["variety"]),
+                                    ).props("outlined dense bg-color=white")
+                                    e_breeder = ui.input(
+                                        label="Breeder (optional)",
+                                        value=str(fish.get("breeder") or ""),
+                                    ).props("outlined dense bg-color=white")
+                                    e_pond = ui.select(
+                                        options=pond_choices,
+                                        value=int(fish["pond_id"]),
+                                        label="Pond",
+                                    ).props("outlined dense bg-color=white")
+                                    e_acquired = ui.input(
+                                        label="Acquired Date",
+                                        value=str(fish.get("acquired_date") or "")[:10],
+                                    ).props("type=date outlined dense bg-color=white")
+                                    e_size = ui.number(
+                                        label="Purchase Size (cm)",
+                                        value=float(fish["purchase_size_cm"])
+                                        if fish.get("purchase_size_cm") is not None
+                                        else None,
+                                        min=0.5,
+                                        step=0.5,
+                                    ).props("outlined dense bg-color=white")
+                                    e_status = ui.select(
+                                        options={
+                                            "active": "Active",
+                                            "quarantine": "Quarantine",
+                                            "rehomed": "Rehomed",
+                                            "deceased": "Deceased",
+                                        },
+                                        value=str(fish["status"]),
+                                        label="Status",
+                                    ).props("outlined dense bg-color=white")
+                                e_notes = ui.input(
+                                    label="Notes (optional)",
+                                    value=str(fish.get("notes") or ""),
+                                ).props("outlined dense bg-color=white").classes("w-full")
+
+                                def _save_fish_edits() -> None:
+                                    new_name = (e_name.value or "").strip()
+                                    new_variety = (e_variety.value or "").strip()
+                                    if not new_name or not new_variety:
+                                        ui.notify(
+                                            "Name and variety are required.",
+                                            type="warning",
+                                            position="top",
+                                        )
+                                        return
+                                    if e_size.value is not None and float(e_size.value) <= 0:
+                                        ui.notify(
+                                            "Purchase size must be greater than 0 cm.",
+                                            type="warning",
+                                            position="top",
+                                        )
+                                        return
+                                    try:
+                                        update_koi(
+                                            koi_id,
+                                            pond_id=int(e_pond.value or fish["pond_id"]),
+                                            name=new_name,
+                                            variety=new_variety,
+                                            breeder=(e_breeder.value or "").strip() or None,
+                                            acquired_date=(e_acquired.value or "").strip() or None,
+                                            purchase_size_cm=float(e_size.value)
+                                            if e_size.value is not None
+                                            else None,
+                                            status=str(e_status.value or fish["status"]),
+                                            notes=(e_notes.value or "").strip() or None,
+                                        )
+                                        draft["editing"] = False
+                                        ui.notify(
+                                            f"Updated details for {new_name}",
+                                            type="positive",
+                                            position="top",
+                                        )
+                                        render_detail_body.refresh()
+                                        render_koi_grid.refresh()
+                                        _refresh_target_options()
+                                    except Exception as exc:
+                                        ui.notify(
+                                            f"Could not update koi: {exc}",
+                                            type="negative",
+                                            position="top",
+                                        )
+
+                                with ui.row().classes(
+                                    "w-full items-center justify-between flex-wrap gap-2 pt-1"
+                                ):
+                                    ui.button(
+                                        "Delete Koi",
+                                        icon="delete",
+                                        on_click=lambda _e, f=fish: open_delete_koi_confirm(f),
+                                    ).props("flat color=negative dense no-caps").classes(
+                                        "min-h-[44px] px-3 rounded-lg text-xs font-semibold"
+                                    )
+                                    with ui.row().classes("gap-2"):
+                                        ui.button(
+                                            "Cancel",
+                                            on_click=lambda: (
+                                                draft.__setitem__("editing", False),
+                                                render_detail_body.refresh(),
+                                            ),
+                                        ).props("flat").classes("min-h-[44px] px-3")
+                                        ui.button(
+                                            "Save Details",
+                                            icon="save",
+                                            on_click=_save_fish_edits,
+                                        ).props("color=primary unelevated").classes(
+                                            "min-h-[44px] px-4 rounded-lg font-semibold"
+                                        )
 
                         # Thumbnail + status selector
                         with ui.element("div").classes(
@@ -168,8 +379,6 @@ def koi_page() -> None:
                             ui.plotly(growth_fig).classes("w-full")
 
                         # Add Measurement & Local Photo Upload
-                        upload_state: dict[str, str | None] = {"photo_path": None}
-
                         with ui.card().props("flat bordered").classes(
                             "w-full p-3.5 bg-white border-slate-200 rounded-xl gap-3"
                         ):
@@ -181,30 +390,49 @@ def koi_page() -> None:
                             ):
                                 m_date = ui.input(
                                     label="Date",
-                                    value=datetime.now().strftime("%Y-%m-%d"),
+                                    value=draft["date"],
+                                    on_change=lambda e: draft.__setitem__("date", e.value or ""),
                                 ).props("outlined dense")
                                 m_len = ui.number(
                                     label="Length (cm)",
-                                    value=None,
+                                    value=draft["length_cm"],
                                     min=1.0,
                                     max=120.0,
                                     step=0.5,
+                                    on_change=lambda e: draft.__setitem__(
+                                        "length_cm",
+                                        float(e.value) if e.value is not None else None,
+                                    ),
                                 ).props("outlined dense")
                                 m_wt = ui.number(
                                     label="Weight (g)",
-                                    value=None,
+                                    value=draft["weight_g"],
                                     min=10.0,
                                     step=50.0,
+                                    on_change=lambda e: draft.__setitem__(
+                                        "weight_g",
+                                        float(e.value) if e.value is not None else None,
+                                    ),
                                 ).props("outlined dense")
 
                             m_notes = ui.input(
                                 label="Notes (optional)",
+                                value=draft["notes"],
                                 placeholder="e.g. Bowl check, strong shiroji",
+                                on_change=lambda e: draft.__setitem__("notes", e.value or ""),
                             ).props("outlined dense").classes("w-full")
 
-                            photo_status = ui.label(
-                                "Optional: upload a local koi photo (saved to media/koi/)."
-                            ).classes("text-xs text-slate-500")
+                            status_msg = (
+                                f"Photo saved to {fish['name']}: {draft['last_uploaded_name']}"
+                                if draft["last_uploaded_name"]
+                                else "Uploaded photos save immediately to this fish (in media/koi/)."
+                            )
+                            status_cls = (
+                                "text-xs font-medium text-emerald-700"
+                                if draft["last_uploaded_name"]
+                                else "text-xs text-slate-500"
+                            )
+                            ui.label(status_msg).classes(status_cls)
 
                             async def _handle_upload(e: events.UploadEventArguments) -> None:
                                 try:
@@ -212,13 +440,36 @@ def koi_page() -> None:
                                     safe_name = _sanitize_filename(e.file.name, koi_id)
                                     dest = MEDIA_KOI_DIR / safe_name
                                     await e.file.save(dest)
-                                    upload_state["photo_path"] = safe_name
-                                    photo_status.set_text(f"Uploaded photo ready: {safe_name}")
+
+                                    measured_at = (draft["date"] or "").strip() or None
+                                    length_val = draft["length_cm"]
+                                    weight_val = draft["weight_g"]
+                                    notes_val = (draft["notes"] or "").strip() or None
+
+                                    meas_id = add_koi_measurement(
+                                        koi_id,
+                                        measured_at=measured_at,
+                                        length_cm=length_val,
+                                        weight_g=weight_val,
+                                        photo_path=safe_name,
+                                        notes=notes_val,
+                                    )
+                                    draft["last_uploaded_name"] = safe_name
+                                    if length_val is None and weight_val is None and notes_val is None:
+                                        draft["pending_photo_meas_id"] = meas_id
+                                    else:
+                                        draft["pending_photo_meas_id"] = None
+                                        draft["length_cm"] = None
+                                        draft["weight_g"] = None
+                                        draft["notes"] = ""
+
                                     ui.notify(
-                                        f"Saved photo {safe_name}",
+                                        f"Photo saved to {fish['name']}",
                                         type="positive",
                                         position="top",
                                     )
+                                    render_detail_body.refresh()
+                                    render_koi_grid.refresh()
                                 except Exception as exc:
                                     ui.notify(
                                         f"Photo upload failed: {exc}",
@@ -236,21 +487,45 @@ def koi_page() -> None:
                             def _save_measurement() -> None:
                                 length_val = float(m_len.value) if m_len.value is not None else None
                                 weight_val = float(m_wt.value) if m_wt.value is not None else None
-                                if length_val is None and weight_val is None and not upload_state["photo_path"]:
+                                notes_val = (m_notes.value or "").strip() or None
+                                measured_at = (m_date.value or "").strip() or None
+
+                                if length_val is None and weight_val is None and not notes_val:
+                                    if draft["pending_photo_meas_id"] is not None:
+                                        ui.notify(
+                                            f"Photo is already saved to {fish['name']}.",
+                                            type="info",
+                                            position="top",
+                                        )
+                                        return
                                     ui.notify(
                                         "Enter a length, weight, or upload a photo.",
                                         type="warning",
                                         position="top",
                                     )
                                     return
-                                add_koi_measurement(
-                                    koi_id,
-                                    measured_at=(m_date.value or "").strip() or None,
-                                    length_cm=length_val,
-                                    weight_g=weight_val,
-                                    photo_path=upload_state["photo_path"],
-                                    notes=(m_notes.value or "").strip() or None,
-                                )
+
+                                if draft["pending_photo_meas_id"] is not None:
+                                    update_koi_measurement(
+                                        int(draft["pending_photo_meas_id"]),
+                                        measured_at=measured_at,
+                                        length_cm=length_val,
+                                        weight_g=weight_val,
+                                        notes=notes_val,
+                                    )
+                                    draft["pending_photo_meas_id"] = None
+                                else:
+                                    add_koi_measurement(
+                                        koi_id,
+                                        measured_at=measured_at,
+                                        length_cm=length_val,
+                                        weight_g=weight_val,
+                                        notes=notes_val,
+                                    )
+
+                                draft["length_cm"] = None
+                                draft["weight_g"] = None
+                                draft["notes"] = ""
                                 ui.notify(
                                     f"Saved measurement for {fish['name']}",
                                     type="positive",
@@ -293,8 +568,11 @@ def koi_page() -> None:
 
         # Add Koi Dialog
         add_koi_dialog = ui.dialog()
+        add_photo_state: dict[str, Any] = {"bytes": None, "filename": None}
         with add_koi_dialog:
-            with ui.card().classes("w-full max-w-md p-5 bg-white rounded-2xl gap-3"):
+            with ui.card().classes(
+                "w-full max-w-md p-5 bg-white rounded-2xl gap-3 max-h-[90vh] overflow-y-auto"
+            ):
                 ui.label(f"Add Koi to {pond['name']}").classes("text-lg font-bold text-slate-900")
                 k_name = ui.input(label="Name", placeholder="e.g. Beni").props("outlined dense").classes("w-full")
                 k_variety = ui.input(label="Variety", placeholder="e.g. Kohaku, Showa, Chagoi").props("outlined dense").classes("w-full")
@@ -307,6 +585,35 @@ def koi_page() -> None:
                         label="Status",
                     ).props("outlined dense")
                 k_notes = ui.input(label="Notes (optional)").props("outlined dense").classes("w-full")
+                k_photo_status = ui.label("Optional: attach a photo for this koi.").classes(
+                    "text-xs text-slate-500"
+                )
+
+                async def _stage_new_koi_photo(e: events.UploadEventArguments) -> None:
+                    try:
+                        add_photo_state["bytes"] = await e.file.read()
+                        add_photo_state["filename"] = e.file.name
+                        k_photo_status.set_text(f"Photo attached: {e.file.name}")
+                    except Exception as exc:
+                        ui.notify(f"Could not read photo: {exc}", type="negative", position="top")
+
+                k_upload = ui.upload(
+                    label="Koi Photo (optional)",
+                    auto_upload=True,
+                    max_files=1,
+                    on_upload=_stage_new_koi_photo,
+                ).props("accept=image/* flat bordered color=teal").classes("w-full")
+
+                def _reset_add_form() -> None:
+                    k_name.value = ""
+                    k_variety.value = ""
+                    k_breeder.value = ""
+                    k_size.value = None
+                    k_notes.value = ""
+                    add_photo_state["bytes"] = None
+                    add_photo_state["filename"] = None
+                    k_photo_status.set_text("Optional: attach a photo for this koi.")
+                    k_upload.reset()
 
                 def _create_koi() -> None:
                     name = (k_name.value or "").strip()
@@ -324,19 +631,30 @@ def koi_page() -> None:
                         status=str(k_status.value),
                         notes=(k_notes.value or "").strip() or None,
                     )
-                    if k_size.value is not None:
-                        add_koi_measurement(kid, length_cm=float(k_size.value), notes="Initial arrival measurement")
+                    saved_photo_name: str | None = None
+                    if add_photo_state["bytes"] and add_photo_state["filename"]:
+                        MEDIA_KOI_DIR.mkdir(parents=True, exist_ok=True)
+                        saved_photo_name = _sanitize_filename(str(add_photo_state["filename"]), kid)
+                        (MEDIA_KOI_DIR / saved_photo_name).write_bytes(add_photo_state["bytes"])
+
+                    if k_size.value is not None or saved_photo_name is not None:
+                        add_koi_measurement(
+                            kid,
+                            length_cm=float(k_size.value) if k_size.value is not None else None,
+                            photo_path=saved_photo_name,
+                            notes="Initial arrival measurement" if k_size.value is not None else None,
+                        )
                     ui.notify(f"Added {name} ({variety})", type="positive", position="top")
-                    k_name.value = ""
-                    k_variety.value = ""
-                    k_breeder.value = ""
-                    k_size.value = None
-                    k_notes.value = ""
+                    _reset_add_form()
                     add_koi_dialog.close()
                     render_koi_grid.refresh()
+                    _refresh_target_options()
 
                 with ui.row().classes("w-full justify-end gap-2 mt-1"):
-                    ui.button("Cancel", on_click=add_koi_dialog.close).props("flat").classes("min-h-[44px]")
+                    ui.button(
+                        "Cancel",
+                        on_click=lambda: (_reset_add_form(), add_koi_dialog.close()),
+                    ).props("flat").classes("min-h-[44px]")
                     ui.button("Save Koi", icon="add", on_click=_create_koi).props(
                         "color=primary unelevated"
                     ).classes("min-h-[44px] px-4 rounded-lg")
@@ -442,10 +760,20 @@ def koi_page() -> None:
         render_koi_grid()
 
         # Health Treatments Log with Live Dosage Calculator
-        pond_koi = list_koi(pond_id=pond_id)
-        target_options: dict[int, str] = {0: f"Whole Pond ({pond['name']})"}
-        for f in pond_koi:
-            target_options[int(f["id"])] = f"{f['name']} ({f['variety']})"
+        def _build_target_options() -> dict[int, str]:
+            opts: dict[int, str] = {0: f"Whole Pond ({pond['name']})"}
+            for f in list_koi(pond_id=pond_id):
+                opts[int(f["id"])] = f"{f['name']} ({f['variety']})"
+            return opts
+
+        target_options = _build_target_options()
+
+        def _refresh_target_options() -> None:
+            new_opts = _build_target_options()
+            tr_target.options = new_opts
+            if tr_target.value not in new_opts:
+                tr_target.value = 0
+            tr_target.update()
 
         with ui.card().props("flat bordered").classes(
             "w-full p-4 bg-white border-slate-200 rounded-xl gap-3 mt-1"

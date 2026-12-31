@@ -39,6 +39,21 @@ def db_session(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
         conn.close()
 
 
+def _ensure_migrations(conn: sqlite3.Connection) -> None:
+    """Apply idempotent schema migrations for existing SQLite databases."""
+    columns = {
+        row["name"]
+        for row in conn.execute("PRAGMA table_info(water_tests)").fetchall()
+    }
+    if "phosphate_mg_l" not in columns:
+        conn.execute(
+            """
+            ALTER TABLE water_tests
+            ADD COLUMN phosphate_mg_l REAL CHECK (phosphate_mg_l IS NULL OR phosphate_mg_l >= 0)
+            """
+        )
+
+
 def init_db(db_path: Path | None = None) -> Path:
     """Initialize SQLite schema from db/schema.sql if not already present."""
     path = _resolve_db_path(db_path)
@@ -46,6 +61,7 @@ def init_db(db_path: Path | None = None) -> Path:
     conn = get_connection(path)
     try:
         conn.executescript(schema_sql)
+        _ensure_migrations(conn)
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.commit()
@@ -191,6 +207,7 @@ def add_water_test(
     nh3_toxic_mg_l: float | None = None,
     nitrite_mg_l: float | None = None,
     nitrate_mg_l: float | None = None,
+    phosphate_mg_l: float | None = None,
     salt_pct: float | None = None,
     tds_ppm: float | None = None,
     do_mg_l: float | None = None,
@@ -214,8 +231,8 @@ def add_water_test(
             INSERT INTO water_tests (
                 pond_id, tested_at, time_of_day, temp_c, ph, kh_dkh, gh_dgh,
                 tan_mg_l, nh3_toxic_mg_l, nitrite_mg_l, nitrate_mg_l,
-                salt_pct, tds_ppm, do_mg_l, test_kit, notes
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                phosphate_mg_l, salt_pct, tds_ppm, do_mg_l, test_kit, notes
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 pond_id,
@@ -229,6 +246,7 @@ def add_water_test(
                 nh3_toxic_mg_l,
                 nitrite_mg_l,
                 nitrate_mg_l,
+                phosphate_mg_l,
                 salt_pct,
                 tds_ppm,
                 do_mg_l,
@@ -287,6 +305,13 @@ def get_same_day_water_tests(
             (pond_id, date_prefix[:10]),
         ).fetchall()
     return _rows_to_dicts(rows)
+
+
+def delete_water_test(test_id: int, db_path: Path | None = None) -> bool:
+    """Delete a single water test reading by ID. Returns True if a row was removed."""
+    with db_session(db_path) as conn:
+        cur = conn.execute("DELETE FROM water_tests WHERE id = ?", (test_id,))
+        return cur.rowcount > 0
 
 
 # ---------------------------------------------------------------------------
@@ -623,6 +648,47 @@ def update_koi_status(
         conn.execute("UPDATE koi SET status = ? WHERE id = ?", (status, koi_id))
 
 
+def update_koi(
+    koi_id: int,
+    *,
+    pond_id: int,
+    name: str,
+    variety: str,
+    breeder: str | None = None,
+    acquired_date: str | None = None,
+    purchase_size_cm: float | None = None,
+    status: str = "active",
+    notes: str | None = None,
+    db_path: Path | None = None,
+) -> None:
+    with db_session(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE koi
+            SET pond_id = ?,
+                name = ?,
+                variety = ?,
+                breeder = ?,
+                acquired_date = ?,
+                purchase_size_cm = ?,
+                status = ?,
+                notes = ?
+            WHERE id = ?
+            """,
+            (
+                pond_id,
+                name,
+                variety,
+                breeder,
+                acquired_date,
+                purchase_size_cm,
+                status,
+                notes,
+                koi_id,
+            ),
+        )
+
+
 def delete_koi(koi_id: int, db_path: Path | None = None) -> None:
     with db_session(db_path) as conn:
         conn.execute("DELETE FROM koi WHERE id = ?", (koi_id,))
@@ -649,6 +715,31 @@ def add_koi_measurement(
             (koi_id, ts, length_cm, weight_g, photo_path, notes),
         )
         return int(cur.lastrowid)
+
+
+def update_koi_measurement(
+    measurement_id: int,
+    *,
+    measured_at: str | None = None,
+    length_cm: float | None = None,
+    weight_g: float | None = None,
+    notes: str | None = None,
+    db_path: Path | None = None,
+) -> None:
+    """Update date, length, weight, and notes on an existing koi measurement row."""
+    ts = measured_at or datetime.now().strftime("%Y-%m-%d")
+    with db_session(db_path) as conn:
+        conn.execute(
+            """
+            UPDATE koi_measurements
+            SET measured_at = ?,
+                length_cm = ?,
+                weight_g = ?,
+                notes = ?
+            WHERE id = ?
+            """,
+            (ts, length_cm, weight_g, notes, measurement_id),
+        )
 
 
 def list_koi_measurements(
